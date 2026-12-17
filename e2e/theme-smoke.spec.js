@@ -162,10 +162,14 @@ test.describe('Theme Smoke QA (Dark, Light, System)', () => {
         await page.setViewportSize(vp);
         for (const route of ['/', '/dashboard']) {
           await page.goto(route);
-          const overflow = await page.evaluate(
-            () => document.documentElement.scrollWidth > window.innerWidth
-          );
-          expect(overflow).toBe(false);
+          const overflowInfo = await page.evaluate(() => ({
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+          }));
+          expect(
+            { route, width: vp.width, ...overflowInfo },
+            `Horizontal overflow on ${route} at ${vp.width}px`
+          ).toEqual({ route, width: vp.width, scrollWidth: overflowInfo.innerWidth, innerWidth: overflowInfo.innerWidth });
 
           // Verify navbar, main container, and footer align on the same left/right edges
           const edges = await page.evaluate(() => {

@@ -120,7 +120,7 @@ export function Landing() {
           <Container className="py-20 lg:py-28">
             <div className="grid items-center gap-12 lg:grid-cols-2">
               {/* Left Column */}
-              <div className="text-left">
+              <div className="min-w-0 text-left">
                 <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3.5 py-1.5 text-xs font-medium text-accent">
                   <Code2 className="h-4 w-4" aria-hidden="true" />
                   <span>Real-time Collaborative Engineering Platform</span>
@@ -189,7 +189,7 @@ export function Landing() {
               </div>
 
               {/* Right Column: Product Mock */}
-              <div className="w-full overflow-hidden rounded-2xl border border-border-default bg-surface shadow-2xl">
+              <div className="min-w-0 w-full overflow-hidden rounded-2xl border border-border-default bg-surface shadow-2xl">
                 {/* Title bar & file tabs */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-default bg-surface-2 px-4 py-2.5 text-xs">
                   <div className="flex items-center gap-3">
@@ -218,7 +218,7 @@ export function Landing() {
 
                 {/* Code + Live Chat Split */}
                 <div className="grid grid-cols-1 divide-y divide-border-default sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                  <div className="col-span-2 space-y-2 bg-code-bg p-5 font-mono text-xs text-code-text">
+                  <div className="col-span-2 min-w-0 space-y-2 overflow-x-auto bg-code-bg p-5 font-mono text-xs text-code-text">
                     <div>
                       <span className="mr-3 select-none text-content-subtle">1</span>
                       <span className="text-violet-600 dark:text-violet-400">import</span> express{' '}
