@@ -1,3 +1,0 @@
-{"type":"receive","time":1797511505108.203,"opcode":1,"data":"0{\"sid\":\"PEIblC0iRPX2ltnfAAAB\",\"upgrades\":[],\"pingInterval\":25000,\"pingTimeout\":20000,\"maxPayload\":1000000}"}
-{"type":"send","time":1797511505109.63,"opcode":1,"data":"40{\"token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3OTc1MTE1MDUsImV4cCI6MTc5NzUxMjQwNSwic3ViIjoiNmIyM2Q5NTFiNDk1MTNiZWE0MzRkZGM1In0.N-KtLVNtrX4_8aUqInmzze48XarPNiAmsRU39HhjGbw\"}"}
-{"type":"receive","time":1797511505114.3557,"opcode":1,"data":"40{\"sid\":\"sLI0w9bMRiflbAuDAAAB\"}"}

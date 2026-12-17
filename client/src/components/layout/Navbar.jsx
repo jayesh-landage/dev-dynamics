@@ -112,7 +112,7 @@ export function Navbar() {
                   to="/settings"
                   title="Account settings"
                   aria-label="Account settings"
-                  className="inline-flex h-9 items-center gap-2 rounded-full border border-border-default bg-surface-2/90 pl-1.5 pr-3 transition-colors hover:border-accent/60"
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-border-default bg-surface-2/90 pl-1.5 pr-2.5 transition-colors hover:border-accent/60 lg:pr-3"
                 >
                   <span
                     className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold text-white shadow-inner"
@@ -121,7 +121,7 @@ export function Navbar() {
                   >
                     {initials}
                   </span>
-                  <span className="max-w-[120px] truncate text-sm font-medium text-content">
+                  <span className="hidden max-w-[120px] truncate text-sm font-medium text-content lg:inline">
                     {user.name}
                   </span>
                   <Settings className="h-4 w-4 text-content-muted" aria-hidden="true" />

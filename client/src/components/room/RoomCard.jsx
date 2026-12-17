@@ -98,7 +98,7 @@ export function RoomCard({ room }) {
 
   return (
     <>
-      <div className="group relative h-full">
+      <div className="group relative h-full min-w-0">
         <Link
           to={`/room/${room.roomId}`}
           className="block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
