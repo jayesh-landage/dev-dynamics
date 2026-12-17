@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
+import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import {
@@ -10,7 +12,20 @@ import {
 } from './token.service.js';
 
 const BCRYPT_SALT_ROUNDS = 12;
-const MAX_ACTIVE_REFRESH_TOKENS = 10;
+const MAX_ACTIVE_REFRESH_SESSIONS = 10;
+
+// Short-lived in-memory cache mapping rotated token hash -> issued replacement tokens
+// so concurrent/StrictMode double-refresh requests within REFRESH_GRACE_WINDOW_MS succeed cleanly.
+const graceCache = new Map();
+
+function pruneGraceCache() {
+  const now = Date.now();
+  for (const [key, entry] of graceCache.entries()) {
+    if (entry.expiresAt <= now) {
+      graceCache.delete(key);
+    }
+  }
+}
 
 const CURSOR_COLOR_PALETTE = [
   '#6366f1', // Indigo
@@ -25,28 +40,17 @@ const CURSOR_COLOR_PALETTE = [
   '#3b82f6', // Blue
 ];
 
-/**
- * Picks a random pleasant hex color for collaborative cursor presence.
- * @returns {string} Hex color string
- */
 function pickRandomCursorColor() {
   const index = Math.floor(Math.random() * CURSOR_COLOR_PALETTE.length);
   return CURSOR_COLOR_PALETTE[index];
 }
 
-/**
- * Removes sensitive fields from a Mongoose user document before returning to clients.
- * @param {import('mongoose').Document} userDoc
- * @returns {object} Safe plain user object
- */
 function sanitizeUser(userDoc) {
   return userDoc.toJSON();
 }
 
 /**
  * Registers a new user account, hashes the password, assigns a cursor color, and issues tokens.
- * @param {{ name: string, email: string, password: string }} input - Registration details
- * @returns {Promise<{ user: object, accessToken: string, refreshToken: string }>}
  */
 export async function register({ name, email, password }) {
   const existingUser = await User.findOne({ email });
@@ -64,7 +68,15 @@ export async function register({ name, email, password }) {
 
   const accessToken = generateAccessToken(user._id);
   const refreshToken = generateRefreshToken(user._id);
-  user.refreshTokens = [hashToken(refreshToken)];
+  user.refreshSessions = [
+    {
+      hash: hashToken(refreshToken),
+      familyId: crypto.randomUUID(),
+      rememberMe: null,
+      rotatedAt: null,
+      graceUsed: false,
+    },
+  ];
 
   await user.save();
 
@@ -72,16 +84,15 @@ export async function register({ name, email, password }) {
     user: sanitizeUser(user),
     accessToken,
     refreshToken,
+    rememberMe: null,
   };
 }
 
 /**
  * Authenticates a user by email and password and issues fresh access and refresh tokens.
- * @param {{ email: string, password: string }} input - Login credentials
- * @returns {Promise<{ user: object, accessToken: string, refreshToken: string }>}
  */
-export async function login({ email, password }) {
-  const user = await User.findOne({ email }).select('+passwordHash +refreshTokens');
+export async function login({ email, password, rememberMe }) {
+  const user = await User.findOne({ email }).select('+passwordHash +refreshSessions');
   if (!user) {
     throw new ApiError(401, 'Invalid credentials');
   }
@@ -91,14 +102,23 @@ export async function login({ email, password }) {
     throw new ApiError(401, 'Invalid credentials');
   }
 
+  const rememberChoice = typeof rememberMe === 'boolean' ? rememberMe : null;
   const accessToken = generateAccessToken(user._id);
-  const refreshToken = generateRefreshToken(user._id);
+  const refreshToken = generateRefreshToken(user._id, { rememberMe: rememberChoice });
   const hashedRefresh = hashToken(refreshToken);
 
-  // Keep only the most recent sessions to prevent unbounded token array growth
-  const activeTokens = user.refreshTokens.slice(-(MAX_ACTIVE_REFRESH_TOKENS - 1));
-  activeTokens.push(hashedRefresh);
-  user.refreshTokens = activeTokens;
+  const activeSessions = (user.refreshSessions || [])
+    .filter((s) => !s.rotatedAt)
+    .slice(-(MAX_ACTIVE_REFRESH_SESSIONS - 1));
+
+  activeSessions.push({
+    hash: hashedRefresh,
+    familyId: crypto.randomUUID(),
+    rememberMe: rememberChoice,
+    rotatedAt: null,
+    graceUsed: false,
+  });
+  user.refreshSessions = activeSessions;
 
   await user.save();
 
@@ -106,14 +126,13 @@ export async function login({ email, password }) {
     user: sanitizeUser(user),
     accessToken,
     refreshToken,
+    rememberMe: rememberChoice,
   };
 }
 
 /**
- * Rotates a refresh token: verifies it, revokes the old hash, and issues a new token pair.
- * Revokes all sessions for the user if reuse of an already-rotated token is detected.
- * @param {string|undefined} refreshToken - Raw refresh token from httpOnly cookie
- * @returns {Promise<{ user: object, accessToken: string, refreshToken: string }>}
+ * Rotates a refresh token with a short grace window for concurrent/StrictMode double calls.
+ * Reuse of a rotated token outside the grace window (or more than once) revokes the session family.
  */
 export async function refresh(refreshToken) {
   if (!refreshToken) {
@@ -127,40 +146,97 @@ export async function refresh(refreshToken) {
     throw new ApiError(401, 'Invalid or expired refresh token');
   }
 
-  const user = await User.findById(payload.sub).select('+refreshTokens');
+  const user = await User.findById(payload.sub).select('+refreshSessions +refreshTokens');
   if (!user) {
     throw new ApiError(401, 'User no longer exists');
   }
 
+  pruneGraceCache();
   const incomingHash = hashToken(refreshToken);
-  const tokenIndex = user.refreshTokens.indexOf(incomingHash);
+  const session = (user.refreshSessions || []).find((s) => s.hash === incomingHash);
 
-  if (tokenIndex === -1) {
-    // Reuse detection: a cryptographically valid refresh token is absent from the store,
-    // indicating it was already rotated or revoked; clear all sessions as a precaution.
+  if (!session) {
+    // Unknown or already-pruned rotated token -> revoke all sessions as reuse precaution
+    user.refreshSessions = [];
     user.refreshTokens = [];
     await user.save();
     throw new ApiError(401, 'Refresh token has been revoked');
   }
 
+  if (session.rotatedAt) {
+    const ageMs = Date.now() - new Date(session.rotatedAt).getTime();
+    const graceEntry = graceCache.get(incomingHash);
+
+    if (
+      !session.graceUsed &&
+      ageMs <= env.REFRESH_GRACE_WINDOW_MS &&
+      graceEntry &&
+      graceEntry.expiresAt > Date.now()
+    ) {
+      session.graceUsed = true;
+      graceCache.delete(incomingHash);
+      await user.save();
+
+      return {
+        user: sanitizeUser(user),
+        accessToken: graceEntry.accessToken,
+        refreshToken: graceEntry.refreshToken,
+        rememberMe: graceEntry.rememberMe,
+      };
+    }
+
+    // Reuse outside grace window or repeated reuse -> revoke the entire session family
+    const compromisedFamily = session.familyId;
+    user.refreshSessions = user.refreshSessions.filter((s) => s.familyId !== compromisedFamily);
+    graceCache.delete(incomingHash);
+    await user.save();
+    throw new ApiError(401, 'Refresh token has been revoked');
+  }
+
   const newAccessToken = generateAccessToken(user._id);
-  const newRefreshToken = generateRefreshToken(user._id);
+  const newRefreshToken = generateRefreshToken(user._id, {
+    rememberMe: session.rememberMe === true,
+  });
   const newHash = hashToken(newRefreshToken);
 
-  user.refreshTokens.splice(tokenIndex, 1, newHash);
+  session.rotatedAt = new Date();
+  session.graceUsed = false;
+
+  // Prune old rotated entries well past the grace window
+  const pruneBefore = Date.now() - Math.max(env.REFRESH_GRACE_WINDOW_MS * 2, 30000);
+  user.refreshSessions = user.refreshSessions.filter(
+    (s) => !s.rotatedAt || new Date(s.rotatedAt).getTime() > pruneBefore
+  );
+
+  user.refreshSessions.push({
+    hash: newHash,
+    familyId: session.familyId,
+    rememberMe: session.rememberMe,
+    rotatedAt: null,
+    graceUsed: false,
+  });
+
+  if (env.REFRESH_GRACE_WINDOW_MS > 0) {
+    graceCache.set(incomingHash, {
+      accessToken: newAccessToken,
+      refreshToken: newRefreshToken,
+      rememberMe: session.rememberMe,
+      expiresAt: Date.now() + env.REFRESH_GRACE_WINDOW_MS,
+    });
+  }
+
   await user.save();
 
   return {
     user: sanitizeUser(user),
     accessToken: newAccessToken,
     refreshToken: newRefreshToken,
+    rememberMe: session.rememberMe,
   };
 }
 
 /**
- * Revokes the provided refresh token from the user's stored sessions.
- * @param {string|undefined} refreshToken - Raw refresh token from httpOnly cookie
- * @returns {Promise<void>}
+ * Revokes the provided refresh token's session family from the user's stored sessions.
  */
 export async function logout(refreshToken) {
   if (!refreshToken) return;
@@ -169,15 +245,23 @@ export async function logout(refreshToken) {
   if (!decoded?.sub) return;
 
   const tokenHash = hashToken(refreshToken);
-  await User.findByIdAndUpdate(decoded.sub, {
-    $pull: { refreshTokens: tokenHash },
-  });
+  graceCache.delete(tokenHash);
+
+  const user = await User.findById(decoded.sub).select('+refreshSessions +refreshTokens');
+  if (!user) return;
+
+  const targetSession = (user.refreshSessions || []).find((s) => s.hash === tokenHash);
+  if (targetSession) {
+    user.refreshSessions = user.refreshSessions.filter(
+      (s) => s.familyId !== targetSession.familyId
+    );
+  }
+  user.refreshTokens = (user.refreshTokens || []).filter((h) => h !== tokenHash);
+  await user.save();
 }
 
 /**
  * Fetches a user profile by ID.
- * @param {string} userId - MongoDB user ID
- * @returns {Promise<object>} Safe user object
  */
 export async function getCurrentUser(userId) {
   const user = await User.findById(userId);
@@ -186,4 +270,3 @@ export async function getCurrentUser(userId) {
   }
   return sanitizeUser(user);
 }
-

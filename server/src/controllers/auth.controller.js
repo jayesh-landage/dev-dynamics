@@ -8,9 +8,10 @@ const REFRESH_COOKIE_NAME = 'refreshToken';
  * Sets the httpOnly refresh token cookie on the response.
  * @param {import('express').Response} res
  * @param {string} refreshToken
+ * @param {{ rememberMe?: boolean|null }} [options]
  */
-function setRefreshCookie(res, refreshToken) {
-  res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions());
+function setRefreshCookie(res, refreshToken, { rememberMe } = {}) {
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions({ rememberMe }));
 }
 
 /**
@@ -18,13 +19,17 @@ function setRefreshCookie(res, refreshToken) {
  * @param {import('express').Response} res
  */
 function clearRefreshCookie(res) {
-  const { httpOnly, secure, sameSite, path } = getRefreshCookieOptions();
-  res.clearCookie(REFRESH_COOKIE_NAME, { httpOnly, secure, sameSite, path });
+  const { httpOnly, secure, sameSite, path, domain } = getRefreshCookieOptions();
+  const clearOptions = { httpOnly, secure, sameSite, path };
+  if (domain) {
+    clearOptions.domain = domain;
+  }
+  res.clearCookie(REFRESH_COOKIE_NAME, clearOptions);
 }
 
 export const register = asyncHandler(async (req, res) => {
-  const { user, accessToken, refreshToken } = await authService.register(req.body);
-  setRefreshCookie(res, refreshToken);
+  const { user, accessToken, refreshToken, rememberMe } = await authService.register(req.body);
+  setRefreshCookie(res, refreshToken, { rememberMe });
 
   res.status(201).json({
     success: true,
@@ -33,8 +38,8 @@ export const register = asyncHandler(async (req, res) => {
 });
 
 export const login = asyncHandler(async (req, res) => {
-  const { user, accessToken, refreshToken } = await authService.login(req.body);
-  setRefreshCookie(res, refreshToken);
+  const { user, accessToken, refreshToken, rememberMe } = await authService.login(req.body);
+  setRefreshCookie(res, refreshToken, { rememberMe });
 
   res.status(200).json({
     success: true,
@@ -44,8 +49,9 @@ export const login = asyncHandler(async (req, res) => {
 
 export const refresh = asyncHandler(async (req, res) => {
   const incomingRefreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
-  const { user, accessToken, refreshToken } = await authService.refresh(incomingRefreshToken);
-  setRefreshCookie(res, refreshToken);
+  const { user, accessToken, refreshToken, rememberMe } =
+    await authService.refresh(incomingRefreshToken);
+  setRefreshCookie(res, refreshToken, { rememberMe });
 
   res.status(200).json({
     success: true,
@@ -70,4 +76,3 @@ export const me = asyncHandler(async (req, res) => {
     data: { user: req.user },
   });
 });
-

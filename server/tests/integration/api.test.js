@@ -60,18 +60,48 @@ describe('Server REST Integration Tests', () => {
     expect(ref1.status).toBe(200);
     const cookie2 = ref1.headers['set-cookie'][0].split(';')[0];
 
-    // Reusing rotated-out cookie should fail with 401
+    // Within grace window, one parallel/StrictMode retry returns the same new session
+    const graceRetry = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', alice.cookie)
+      .set('X-Requested-With', 'XMLHttpRequest');
+    expect(graceRetry.status).toBe(200);
+    expect(graceRetry.body.data.accessToken).toBe(ref1.body.data.accessToken);
+
+    // Repeating reuse after the single grace retry revokes the session family
     const reuse = await request(app)
       .post('/api/auth/refresh')
       .set('Cookie', alice.cookie)
       .set('X-Requested-With', 'XMLHttpRequest');
     expect(reuse.status).toBe(401);
 
-    const logout = await request(app)
-      .post('/api/auth/logout')
+    // The compromised session family is revoked, so cookie2 is also rejected
+    const compromised = await request(app)
+      .post('/api/auth/refresh')
       .set('Cookie', cookie2)
       .set('X-Requested-With', 'XMLHttpRequest');
+    expect(compromised.status).toBe(401);
+
+    // Re-login with rememberMe=false -> session cookie (no Max-Age)
+    const relogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'alice@test.dev', password: 'Password123', rememberMe: false });
+    expect(relogin.status).toBe(200);
+    const sessionSetCookie = relogin.headers['set-cookie']?.[0] || '';
+    expect(sessionSetCookie).toContain('HttpOnly');
+    expect(sessionSetCookie).toContain('Path=/api/auth');
+    expect(sessionSetCookie).not.toContain('Max-Age=');
+    const freshCookie = sessionSetCookie.split(';')[0];
+
+    const logout = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', freshCookie)
+      .set('X-Requested-With', 'XMLHttpRequest');
     expect(logout.status).toBe(200);
+    const clearedCookie = logout.headers['set-cookie']?.[0] || '';
+    expect(clearedCookie).toContain('refreshToken=;');
+    expect(clearedCookie).toContain('Path=/api/auth');
+    expect(clearedCookie).toContain('HttpOnly');
   });
 
   it('enforces room roles, files CRUD, ZIP download, chat, snapshots, debug, RAG isolation & IDOR', async () => {

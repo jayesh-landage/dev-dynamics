@@ -31,6 +31,7 @@ export function Login() {
     defaultValues: {
       email: '',
       password: '',
+      rememberMe: false,
     },
   });
 
@@ -104,6 +105,15 @@ export function Login() {
             error={errors.password?.message}
             {...register('password')}
           />
+
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-content-muted select-none">
+            <input
+              type="checkbox"
+              className="h-4 w-4 rounded border-border-strong bg-surface accent-indigo-500"
+              {...register('rememberMe')}
+            />
+            <span>Remember me for 30 days</span>
+          </label>
 
           <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
             Sign in

@@ -29,6 +29,11 @@ async function startServer() {
 
   server.listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, 'DevDynamics server running');
+    if (env.NODE_ENV === 'production' && env.COOKIE_SAMESITE === 'none') {
+      logger.warn(
+        'COOKIE_SAMESITE=none is enabled in production. Third-party cookies are often blocked; prefer a same-origin proxy (Vercel rewrites or SERVE_CLIENT=true).'
+      );
+    }
   });
 }
 

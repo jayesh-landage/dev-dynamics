@@ -2,9 +2,34 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 
-const ACCESS_TOKEN_EXPIRY = '15m';
-const REFRESH_TOKEN_EXPIRY = '7d';
-const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+const REMEMBER_ME_REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Parses a duration string like "15m", "60s", "7d", or "12h" into milliseconds.
+ * Falls back to 7 days if unrecognized.
+ * @param {string} ttl
+ * @returns {number}
+ */
+export function parseDurationMs(ttl) {
+  if (typeof ttl === 'number' && Number.isFinite(ttl) && ttl > 0) {
+    return ttl * 1000;
+  }
+  const match = String(ttl || '')
+    .trim()
+    .match(/^(\d+)\s*(ms|s|m|h|d)$/i);
+  if (!match) return DEFAULT_REFRESH_MS;
+  const value = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  const multipliers = {
+    ms: 1,
+    s: 1000,
+    m: 60 * 1000,
+    h: 60 * 60 * 1000,
+    d: 24 * 60 * 60 * 1000,
+  };
+  return value * (multipliers[unit] || 1000);
+}
 
 /**
  * Signs a short-lived JWT access token for API authentication.
@@ -14,19 +39,20 @@ const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export function generateAccessToken(userId) {
   return jwt.sign({}, env.JWT_ACCESS_SECRET, {
     subject: String(userId),
-    expiresIn: ACCESS_TOKEN_EXPIRY,
+    expiresIn: env.ACCESS_TOKEN_TTL,
   });
 }
 
 /**
  * Signs a long-lived JWT refresh token with a unique jti for rotation tracking.
  * @param {string} userId - MongoDB user ID
+ * @param {{ rememberMe?: boolean }} [options]
  * @returns {string} Signed JWT refresh token
  */
-export function generateRefreshToken(userId) {
+export function generateRefreshToken(userId, { rememberMe } = {}) {
   return jwt.sign({}, env.JWT_REFRESH_SECRET, {
     subject: String(userId),
-    expiresIn: REFRESH_TOKEN_EXPIRY,
+    expiresIn: rememberMe === true ? '30d' : env.REFRESH_TOKEN_TTL,
     jwtid: crypto.randomUUID(),
   });
 }
@@ -70,15 +96,29 @@ export function hashToken(token) {
 
 /**
  * Returns cookie configuration for the httpOnly refresh token cookie.
+ * - rememberMe === true  -> 30-day persistent cookie
+ * - rememberMe === false -> session cookie (no maxAge)
+ * - rememberMe == null   -> REFRESH_TOKEN_TTL (default 7 days)
+ * @param {{ rememberMe?: boolean|null }} [options]
  * @returns {import('express').CookieOptions}
  */
-export function getRefreshCookieOptions() {
-  return {
+export function getRefreshCookieOptions({ rememberMe } = {}) {
+  const options = {
     httpOnly: true,
     secure: env.NODE_ENV === 'production' || env.COOKIE_SAMESITE === 'none',
     sameSite: env.COOKIE_SAMESITE,
     path: '/api/auth',
-    maxAge: REFRESH_COOKIE_MAX_AGE_MS,
   };
-}
 
+  if (env.COOKIE_DOMAIN) {
+    options.domain = env.COOKIE_DOMAIN;
+  }
+
+  if (rememberMe === true) {
+    options.maxAge = REMEMBER_ME_REFRESH_MS;
+  } else if (rememberMe !== false) {
+    options.maxAge = parseDurationMs(env.REFRESH_TOKEN_TTL);
+  }
+
+  return options;
+}

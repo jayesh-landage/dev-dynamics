@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
-import { authService } from '../services/auth.service.js';
 import { useAuthStore } from '../store/authStore.js';
 
 function getYjsBaseUrl() {
@@ -84,19 +83,13 @@ export function useYjs(roomId) {
       if (nextStatus === 'disconnected' && provider.shouldConnect && !isRefreshingToken) {
         isRefreshingToken = true;
         try {
-          const latestToken = useAuthStore.getState().accessToken;
-          if (latestToken) {
-            provider.params = { token: latestToken };
-          }
-          const { accessToken: freshToken, user: freshUser } = await authService.refresh();
+          const freshToken = await useAuthStore.getState().refreshSession({ silent: true });
           if (destroyed) return;
-
-          useAuthStore.setState((state) => ({
-            accessToken: freshToken,
-            user: freshUser || state.user,
-            isAuthenticated: true,
-          }));
-          provider.params = { token: freshToken };
+          if (freshToken) {
+            provider.params = { token: freshToken };
+          } else {
+            provider.disconnect();
+          }
         } catch {
           if (!destroyed) {
             provider.disconnect();

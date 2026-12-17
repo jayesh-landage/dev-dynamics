@@ -40,6 +40,19 @@ const userSchema = new mongoose.Schema(
       default: [],
       select: false,
     },
+    refreshSessions: {
+      type: [
+        {
+          hash: { type: String, required: true },
+          familyId: { type: String, required: true },
+          rememberMe: { type: Boolean, default: null },
+          rotatedAt: { type: Date, default: null },
+          graceUsed: { type: Boolean, default: false },
+        },
+      ],
+      default: [],
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -47,6 +60,7 @@ const userSchema = new mongoose.Schema(
       transform(_doc, ret) {
         delete ret.passwordHash;
         delete ret.refreshTokens;
+        delete ret.refreshSessions;
         delete ret.__v;
         return ret;
       },

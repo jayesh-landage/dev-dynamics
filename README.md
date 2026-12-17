@@ -184,4 +184,23 @@ devdynamics/
 ```
 
 ## Contributing & License
+## Sessions and cookies
+
+DevDynamics uses short-lived JWT access tokens in memory (`ACCESS_TOKEN_TTL`, default `15m`) paired with an `httpOnly` refresh cookie (`REFRESH_TOKEN_TTL`, default `7d`, or `30d` when **Remember me** is checked; session cookie when unchecked) scoped to `path=/api/auth`.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `COOKIE_SAMESITE` | `lax` | `lax` \| `strict` \| `none` |
+| `COOKIE_DOMAIN` | *(unset)* | Optional domain attribute (leave unset for host-only cookies) |
+| `ACCESS_TOKEN_TTL` | `15m` | Access token lifetime (e.g. `15m`, `60s`) |
+| `REFRESH_TOKEN_TTL` | `7d` | Refresh token lifetime (e.g. `7d`) |
+| `REFRESH_GRACE_WINDOW_MS` | `10000` | Grace window (ms) for parallel/StrictMode refresh rotation |
+
+### Deployment topologies
+
+1. **Same-origin deployment (`SERVE_CLIENT=true`)** — Express serves `client/dist` directly on the same origin as `/api`. `COOKIE_SAMESITE=lax` works out of the box with no proxy rewrites needed.
+2. **Vercel frontend + Render backend (`client/vercel.json`)** — [client/vercel.json](client/vercel.json) rewrites `/api/:path*` to your Render backend URL (set `VITE_API_URL=/api` on Vercel and `VITE_SOCKET_URL` / `VITE_YJS_URL` to the Render WebSocket origin). Because `/api/auth/*` is first-party on the Vercel origin, `COOKIE_SAMESITE=lax` works reliably and avoids third-party cookie blocking.
+3. **Custom domain (`app.example.com` + `api.example.com`)** — Set `COOKIE_DOMAIN=.example.com`, `CLIENT_URL=https://app.example.com`, and `COOKIE_SAMESITE=lax`.
+4. **Cross-site fallback (`COOKIE_SAMESITE=none`)** — If the frontend calls a different domain directly without a proxy, set `COOKIE_SAMESITE=none` (requires HTTPS `Secure`). Note: Safari ITP, Firefox ETP, and Chrome Privacy Sandbox frequently block third-party cookies, so prefer the Vercel rewrite or same-origin deployment; the server logs a startup warning in production when `COOKIE_SAMESITE=none` is set.
+
 Pull requests are welcome. Run `npm run check` before submitting. Licensed under [MIT](LICENSE).

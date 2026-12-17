@@ -59,6 +59,10 @@ const envSchema = z
       z.boolean().default(false)
     ),
     COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+    COOKIE_DOMAIN: z.string().trim().optional().default(''),
+    ACCESS_TOKEN_TTL: z.string().trim().min(1).default('15m'),
+    REFRESH_TOKEN_TTL: z.string().trim().min(1).default('7d'),
+    REFRESH_GRACE_WINDOW_MS: z.coerce.number().int().nonnegative().default(10000),
     ALLOW_INSECURE: z.preprocess(
       (v) => v === 'true' || v === true,
       z.boolean().default(false)

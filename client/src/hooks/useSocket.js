@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { authService } from '../services/auth.service.js';
 import { connectSocket, disconnectSocket, getSocket, updateSocketToken } from '../services/socket.js';
 import { useAuthStore } from '../store/authStore.js';
 import { useRoomStore } from '../store/roomStore.js';
@@ -22,23 +21,7 @@ export function useSocket() {
     connectSocket(accessToken, {
       onStatusChange: setSocketStatus,
       onTokenExpired: async () => {
-        try {
-          const { accessToken: freshToken, user } = await authService.refresh();
-          useAuthStore.setState((state) => ({
-            accessToken: freshToken,
-            user: user || state.user,
-            isAuthenticated: true,
-          }));
-          return freshToken;
-        } catch {
-          useAuthStore.setState({
-            user: null,
-            accessToken: null,
-            isAuthenticated: false,
-            isLoading: false,
-          });
-          return null;
-        }
+        return useAuthStore.getState().refreshSession({ silent: true });
       },
     });
 
