@@ -1,0 +1,15 @@
+{
+  "name": "devdynamics",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server run start",
+    "test": "npm --prefix server test && npm --prefix client test",
+    "test:e2e": "playwright test",
+    "check": "npm --prefix server run lint && npm --prefix server test && npm --prefix client run lint && npm --prefix client test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.59.1"
+  }
+}
