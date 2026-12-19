@@ -123,8 +123,8 @@ export const useAuthStore = create((set, get) => ({
     set({ user });
   },
 
-  deleteAccount: async (email) => {
-    await userService.deleteAccount(email);
+  deleteAccount: async (email, password) => {
+    await userService.deleteAccount(email, password);
     clearProactiveTimer();
     broadcastAuthEvent({ type: 'LOGOUT' });
     set({

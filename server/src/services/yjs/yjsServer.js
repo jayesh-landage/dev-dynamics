@@ -12,6 +12,28 @@ import * as docManager from './docManager.js';
 
 const PING_INTERVAL_MS = 30000;
 const YJS_PATH_PREFIX = '/yjs/';
+const MAX_YJS_CONNS_PER_USER = 10;
+
+function isAllowedWsOrigin(originHeader) {
+  if (!originHeader) return true; // Allowed only when token + room membership are valid
+  try {
+    const allowedOrigin = new URL(env.CLIENT_URL).origin;
+    const reqOrigin = new URL(originHeader).origin;
+    return reqOrigin === allowedOrigin;
+  } catch {
+    return false;
+  }
+}
+
+function countUserConnections(wss, userId) {
+  let count = 0;
+  for (const client of wss.clients) {
+    if (client.userId === userId && client.readyState !== WebSocket.CLOSED) {
+      count += 1;
+    }
+  }
+  return count;
+}
 
 /**
  * Sends a raw HTTP rejection response and destroys the upgrade socket.
@@ -190,6 +212,11 @@ export function initYjsServer(httpServer) {
     const roomId = decodeURIComponent(pathname.slice(YJS_PATH_PREFIX.length).split('/')[0]).trim();
     const token = parsedUrl.searchParams.get('token');
 
+    if (!isAllowedWsOrigin(req.headers.origin)) {
+      rejectUpgrade(socket, 403, 'Forbidden');
+      return;
+    }
+
     if (!roomId || !token) {
       rejectUpgrade(socket, 401, 'Unauthorized');
       return;
@@ -216,7 +243,13 @@ export function initYjsServer(httpServer) {
         return;
       }
 
+      if (countUserConnections(wss, userId) >= MAX_YJS_CONNS_PER_USER) {
+        rejectUpgrade(socket, 429, 'Too Many Connections');
+        return;
+      }
+
       wss.handleUpgrade(req, socket, head, (ws) => {
+        ws.userId = userId;
         wss.emit('connection', ws, req, {
           roomId,
           userId,

@@ -34,5 +34,6 @@ export const changePasswordSchema = z.object({
 export const deleteAccountSchema = z.object({
   body: z.object({
     email: z.string().email('Valid email confirmation is required'),
+    password: z.string().min(1, 'Password is required'),
   }),
 });

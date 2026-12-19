@@ -4,6 +4,7 @@ import { getMonacoLanguage } from '../utils/monacoLanguages.js';
 import { checkEditStale } from '../utils/applyEdit.js';
 import { useFileStore } from '../store/fileStore.js';
 import { registerEditorBridge } from '../utils/editorBridge.js';
+import { escapeCssString, sanitizeHexColor } from '../utils/color.js';
 
 describe('Client utility tests', () => {
   it('builds a sorted file tree with folders before files', () => {
@@ -62,5 +63,12 @@ describe('Client utility tests', () => {
     expect(freshCheck.stale).toBe(false);
     registerEditorBridge(null);
     vi.restoreAllMocks();
+  });
+
+  it('sanitizes awareness cursor colors and escapes CSS label strings against CSS injection', () => {
+    expect(sanitizeHexColor('#22c55e')).toBe('#22c55e');
+    expect(sanitizeHexColor('red; } body { display: none')).toBe('#6366f1');
+    expect(sanitizeHexColor('url(https://evil.test)')).toBe('#6366f1');
+    expect(escapeCssString('Ada"\\nLovelace')).toBe('Ada\\"\\\\nLovelace');
   });
 });

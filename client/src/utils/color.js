@@ -45,6 +45,19 @@ export function getContrastTextColor(hex) {
 }
 
 /**
+ * Validates that a user cursor color is a strict 6-digit hex string (#RRGGBB).
+ * Prevents CSS injection when interpolating awareness colors into <style> tags.
+ * @param {string} value
+ * @returns {string}
+ */
+export function sanitizeHexColor(value) {
+  if (typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)) {
+    return value;
+  }
+  return '#6366f1';
+}
+
+/**
  * Escapes text for safe insertion inside a CSS content: "..." string.
  * @param {string} value
  * @returns {string}

@@ -31,6 +31,10 @@ export function parseDurationMs(ttl) {
   return value * (multipliers[unit] || 1000);
 }
 
+const JWT_ISSUER = 'devdynamics';
+const JWT_ACCESS_AUDIENCE = 'devdynamics:access';
+const JWT_REFRESH_AUDIENCE = 'devdynamics:refresh';
+
 /**
  * Signs a short-lived JWT access token for API authentication.
  * @param {string} userId - MongoDB user ID
@@ -38,6 +42,9 @@ export function parseDurationMs(ttl) {
  */
 export function generateAccessToken(userId) {
   return jwt.sign({}, env.JWT_ACCESS_SECRET, {
+    algorithm: 'HS256',
+    issuer: JWT_ISSUER,
+    audience: JWT_ACCESS_AUDIENCE,
     subject: String(userId),
     expiresIn: env.ACCESS_TOKEN_TTL,
   });
@@ -51,6 +58,9 @@ export function generateAccessToken(userId) {
  */
 export function generateRefreshToken(userId, { rememberMe } = {}) {
   return jwt.sign({}, env.JWT_REFRESH_SECRET, {
+    algorithm: 'HS256',
+    issuer: JWT_ISSUER,
+    audience: JWT_REFRESH_AUDIENCE,
     subject: String(userId),
     expiresIn: rememberMe === true ? '30d' : env.REFRESH_TOKEN_TTL,
     jwtid: crypto.randomUUID(),
@@ -63,7 +73,11 @@ export function generateRefreshToken(userId, { rememberMe } = {}) {
  * @returns {import('jsonwebtoken').JwtPayload} Decoded JWT payload
  */
 export function verifyAccessToken(token) {
-  return jwt.verify(token, env.JWT_ACCESS_SECRET);
+  return jwt.verify(token, env.JWT_ACCESS_SECRET, {
+    algorithms: ['HS256'],
+    issuer: JWT_ISSUER,
+    audience: JWT_ACCESS_AUDIENCE,
+  });
 }
 
 /**
@@ -72,7 +86,11 @@ export function verifyAccessToken(token) {
  * @returns {import('jsonwebtoken').JwtPayload} Decoded JWT payload
  */
 export function verifyRefreshToken(token) {
-  return jwt.verify(token, env.JWT_REFRESH_SECRET);
+  return jwt.verify(token, env.JWT_REFRESH_SECRET, {
+    algorithms: ['HS256'],
+    issuer: JWT_ISSUER,
+    audience: JWT_REFRESH_AUDIENCE,
+  });
 }
 
 /**

@@ -1,3 +1,4 @@
+import { getRefreshCookieOptions } from '../services/token.service.js';
 import * as userService from '../services/user.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -34,12 +35,12 @@ export const logoutOtherSessions = asyncHandler(async (req, res) => {
 });
 
 export const deleteAccount = asyncHandler(async (req, res) => {
-  await userService.deleteAccount(req.user._id.toString(), req.body.email);
-  res.clearCookie('refreshToken', {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-  });
+  await userService.deleteAccount(req.user._id.toString(), req.body.email, req.body.password);
+  const { httpOnly, secure, sameSite, path, domain } = getRefreshCookieOptions();
+  const clearOptions = { httpOnly, secure, sameSite, path };
+  if (domain) {
+    clearOptions.domain = domain;
+  }
+  res.clearCookie('refreshToken', clearOptions);
   res.status(200).json({ success: true, data: { deleted: true } });
 });

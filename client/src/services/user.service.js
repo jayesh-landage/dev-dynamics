@@ -16,8 +16,8 @@ export const userService = {
     return response.data.data;
   },
 
-  async deleteAccount(email) {
-    const response = await api.delete('/users/me', { data: { email } });
+  async deleteAccount(email, password) {
+    const response = await api.delete('/users/me', { data: { email, password } });
     return response.data.data;
   },
 

@@ -187,6 +187,12 @@ describe('Server Realtime Tests (Socket.IO + Yjs)', () => {
     const badWs = new WebSocket(`${wsBaseUrl}/yjs/${roomId}?token=bad`);
     await new Promise((resolve) => badWs.on('error', resolve));
 
+    // Foreign Origin header rejected on /yjs WS upgrade (F-03)
+    const foreignWs = new WebSocket(`${wsBaseUrl}/yjs/${roomId}?token=${owner.token}`, {
+      headers: { Origin: 'https://evil.example.com' },
+    });
+    await new Promise((resolve) => foreignWs.on('error', resolve));
+
     const c1 = await connectYjs(roomId, owner.token);
     const c2 = await connectYjs(roomId, viewer.token);
 

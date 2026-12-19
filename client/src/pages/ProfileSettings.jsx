@@ -6,8 +6,8 @@ import { Navbar } from '../components/layout/Navbar.jsx';
 import { Avatar } from '../components/ui/Avatar.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Card } from '../components/ui/Card.jsx';
-import { ConfirmDialog } from '../components/ui/ConfirmDialog.jsx';
 import { Input } from '../components/ui/Input.jsx';
+import { Modal } from '../components/ui/Modal.jsx';
 import { userService } from '../services/user.service.js';
 import { useAuthStore } from '../store/authStore.js';
 
@@ -41,6 +41,9 @@ export function ProfileSettings() {
 
   const [isLoggingOutOthers, setIsLoggingOutOthers] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteEmailInput, setDeleteEmailInput] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
@@ -109,17 +112,37 @@ export function ProfileSettings() {
     }
   };
 
-  const handleDeleteAccount = async () => {
+  const handleDeleteAccount = async (e) => {
+    e?.preventDefault();
     if (!user?.email) return;
+    if (deleteEmailInput.trim().toLowerCase() !== user.email.toLowerCase()) {
+      setDeleteError('Email confirmation does not match your account email');
+      return;
+    }
+    if (!deletePassword) {
+      setDeleteError('Please enter your password to confirm account deletion');
+      return;
+    }
+    setDeleteError('');
     setIsDeleting(true);
     try {
-      await deleteAccount(user.email);
+      await deleteAccount(user.email, deletePassword);
       toast.success('Your account has been permanently deleted');
       navigate('/');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to delete account');
+      const msg = error.response?.data?.message || 'Failed to delete account';
+      setDeleteError(msg);
+      toast.error(msg);
       setIsDeleting(false);
     }
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeleting) return;
+    setDeleteDialogOpen(false);
+    setDeleteEmailInput('');
+    setDeletePassword('');
+    setDeleteError('');
   };
 
   return (
@@ -299,17 +322,59 @@ export function ProfileSettings() {
         </div>
       </main>
 
-      <ConfirmDialog
+      <Modal
         isOpen={deleteDialogOpen}
-        onClose={() => setDeleteDialogOpen(false)}
-        onConfirm={handleDeleteAccount}
-        isLoading={isDeleting}
+        onClose={closeDeleteModal}
         title="Delete your account?"
         description="This action is permanent. All rooms you own and your account data will be deleted."
-        confirmLabel="Permanently delete"
-        confirmTextMatch={user?.email || ''}
-        variant="danger"
-      />
+        size="sm"
+      >
+        <form onSubmit={handleDeleteAccount} className="space-y-4">
+          <Input
+            label={`Type "${user?.email || ''}" to confirm`}
+            type="email"
+            value={deleteEmailInput}
+            onChange={(e) => {
+              setDeleteEmailInput(e.target.value);
+              if (deleteError) setDeleteError('');
+            }}
+            placeholder={user?.email || ''}
+            autoComplete="off"
+            required
+          />
+
+          <Input
+            label="Current password"
+            type="password"
+            value={deletePassword}
+            onChange={(e) => {
+              setDeletePassword(e.target.value);
+              if (deleteError) setDeleteError('');
+            }}
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            error={deleteError || undefined}
+            required
+          />
+
+          <div className="mt-6 flex items-center justify-end gap-3">
+            <Button type="button" variant="secondary" onClick={closeDeleteModal} disabled={isDeleting}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              isLoading={isDeleting}
+              disabled={
+                !deletePassword ||
+                deleteEmailInput.trim().toLowerCase() !== (user?.email || '').toLowerCase()
+              }
+            >
+              Permanently delete
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

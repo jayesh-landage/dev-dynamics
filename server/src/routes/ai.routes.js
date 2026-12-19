@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as aiController from '../controllers/ai.controller.js';
+import { requireRoomRole } from '../middleware/room.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
 import {
   conversationParamSchema,
@@ -23,6 +24,7 @@ router.delete(
 );
 router.post(
   '/edits/:editId/status',
+  requireRoomRole('owner', 'editor'),
   validate(updateEditStatusSchema),
   aiController.updateEditStatus
 );

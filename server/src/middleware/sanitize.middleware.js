@@ -1,5 +1,7 @@
 import { ApiError } from '../utils/ApiError.js';
 
+const PROTO_POLLUTION_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function findUnsafeKey(obj, depth = 0) {
   if (!obj || typeof obj !== 'object' || depth > 12) return null;
 
@@ -11,8 +13,8 @@ function findUnsafeKey(obj, depth = 0) {
     return null;
   }
 
-  for (const key of Object.keys(obj)) {
-    if (key.startsWith('$') || key.includes('.')) {
+  for (const key of Object.getOwnPropertyNames(obj)) {
+    if (PROTO_POLLUTION_KEYS.has(key) || key.startsWith('$') || key.includes('.')) {
       return key;
     }
     const found = findUnsafeKey(obj[key], depth + 1);

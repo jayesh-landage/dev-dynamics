@@ -203,4 +203,8 @@ DevDynamics uses short-lived JWT access tokens in memory (`ACCESS_TOKEN_TTL`, de
 3. **Custom domain (`app.example.com` + `api.example.com`)** — Set `COOKIE_DOMAIN=.example.com`, `CLIENT_URL=https://app.example.com`, and `COOKIE_SAMESITE=lax`.
 4. **Cross-site fallback (`COOKIE_SAMESITE=none`)** — If the frontend calls a different domain directly without a proxy, set `COOKIE_SAMESITE=none` (requires HTTPS `Secure`). Note: Safari ITP, Firefox ETP, and Chrome Privacy Sandbox frequently block third-party cookies, so prefer the Vercel rewrite or same-origin deployment; the server logs a startup warning in production when `COOKIE_SAMESITE=none` is set.
 
+## Security
+
+See [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) for the defensive security audit findings, applied remediations, dependency upgrade plan, and Render/Vercel/Atlas hardening recommendations.
+
 Pull requests are welcome. Run `npm run check` before submitting. Licensed under [MIT](LICENSE).

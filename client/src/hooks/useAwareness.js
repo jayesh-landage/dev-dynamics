@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useAwarenessStore } from '../store/awarenessStore.js';
-import { escapeCssString, getContrastTextColor, hexToRgba } from '../utils/color.js';
+import { escapeCssString, getContrastTextColor, hexToRgba, sanitizeHexColor } from '../utils/color.js';
 
 const LABEL_VISIBLE_MS = 2000;
 const TYPING_IDLE_MS = 1500;
@@ -47,7 +47,7 @@ export function useAwareness({ awareness, ydoc, provider, editor, editorReady, a
       if (!state?.user?.name) return;
 
       const userId = String(state.user.id || clientId);
-      const userColor = state.user.color || '#6366f1';
+      const userColor = sanitizeHexColor(state.user.color);
       const userName = state.user.name;
       const clientFileId = state.activeFileId || state.cursor?.fileId || null;
       const cursorLine = state.cursor?.line ?? state.selection?.startLine ?? null;

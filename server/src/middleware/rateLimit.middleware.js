@@ -31,3 +31,20 @@ export const joinRoomRateLimiter = rateLimit({
     });
   },
 });
+
+/**
+ * Generous rate limit on /auth/refresh so proactive refreshes, multi-tab usage,
+ * and Render cold-start retries work normally while abusive hammering is throttled.
+ */
+export const refreshRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json({
+      success: false,
+      message: 'Too many session refresh requests. Please try again shortly.',
+    });
+  },
+});
