@@ -167,7 +167,7 @@ export async function createDefaultFile(roomId, language = 'javascript') {
         content: template.content,
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   return formatFileItem(file);

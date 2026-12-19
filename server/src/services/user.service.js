@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { AIConversation } from '../models/AIConversation.js';
 import { AIMessage } from '../models/AIMessage.js';
 import { Message } from '../models/Message.js';

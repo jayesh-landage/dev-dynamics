@@ -117,7 +117,7 @@ async function setRagStatus(roomId, updates) {
   const doc = await RagIndex.findOneAndUpdate(
     { roomId },
     { $set: updates },
-    { upsert: true, new: true, lean: true }
+    { upsert: true, returnDocument: 'after', lean: true }
   );
   emitRagStatus(roomId, doc);
   return doc;

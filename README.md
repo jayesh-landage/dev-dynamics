@@ -90,6 +90,8 @@ npm install && npm --prefix server install && npm --prefix client install
 # 3. Start backend (http://localhost:5000) and frontend (http://localhost:5173)
 npm --prefix server run dev
 npm --prefix client run dev
+# 4. Run full lint and unit/integration tests from the repository root
+npm run check
 ```
 
 Optional demo data: `npm --prefix server run seed:demo` (see [docs/DEMO.md](docs/DEMO.md)).

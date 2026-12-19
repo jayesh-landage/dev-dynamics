@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { File } from '../models/File.js';
 import { Room } from '../models/Room.js';
 import { ROOM_TEMPLATES } from '../templates/roomTemplates.js';

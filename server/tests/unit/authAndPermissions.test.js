@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 
 vi.hoisted(() => {
@@ -102,5 +103,13 @@ describe('auth validators, tokens & room permissions', () => {
     const ownerReq = { params: { roomId: 'room1234' }, user: { _id: ownerId } };
     expect(await runMiddleware(requireRoomMember, ownerReq)).toBeNull();
     expect(await runMiddleware(ownerOnlyMw, ownerReq)).toBeNull();
+  });
+
+  it('verifies existing $2b$12$ bcrypt hashes with bcryptjs', async () => {
+    const hash = await bcrypt.hash('Password123', 12);
+    expect(hash.startsWith('$2b$12$') || hash.startsWith('$2a$12$')).toBe(true);
+    const compat2bHash = hash.replace(/^\$2[ay]\$/, '$2b$');
+    expect(await bcrypt.compare('Password123', compat2bHash)).toBe(true);
+    expect(await bcrypt.compare('WrongPass123', compat2bHash)).toBe(false);
   });
 });

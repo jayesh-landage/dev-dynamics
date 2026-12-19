@@ -502,7 +502,7 @@ export async function updateEditStatus(roomId, userId, editId, status) {
   const msg = await AIMessage.findOneAndUpdate(
     { roomId, userId, 'edits.editId': editId },
     { $set: { 'edits.$.status': status } },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean();
 
   if (!msg) {
